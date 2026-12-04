@@ -95,8 +95,10 @@ function S.start(on_done)
   if not util.file_exists(path) then return false end
   png, done_cb, frame, derez_at = path, on_done, 0, nil
   setup()
-  S.active = true
+  -- v1.0.1: no free metro (another script left the norns short): skip the splash
   m = metro.init()
+  if not m then return false end
+  S.active = true
   m.time = 1 / FPS
   m.event = function()
     frame = frame + 1
@@ -105,6 +107,12 @@ function S.start(on_done)
   end
   m:start()
   draw()
+  -- v1.0.1: watchdog on the clock (not a metro). If the splash hasn't gone
+  -- after 6 s, something stalled it: end it, so the script never hangs here.
+  clock.run(function()
+    clock.sleep(6)
+    if S.active then S.finish() end
+  end)
   return true
 end
 
@@ -121,6 +129,12 @@ function S.finish()
   S.active = false
   if m then m:stop(); metro.free(m.id); m = nil end
   if done_cb then done_cb() end
+end
+
+-- the script is cleared: stop without calling back
+function S.stop()
+  S.active = false
+  if m then m:stop(); metro.free(m.id); m = nil end
 end
 
 return S

@@ -2,7 +2,7 @@
 
 # noiz virus
 
-v1.0 · a norns script by SPIKE the Percussionist · [manipulate.net](https://manipulate.net)
+v1.0.2 · a norns script by SPIKE the Percussionist · [manipulate.net](https://manipulate.net)
 
 noiz virus reads the real genomes of 42 viruses and plays them. (Number 42 isn't even a virus.) Every three letters (a codon) make an amino acid, and every amino acid becomes a note in the virus's own scale. STOP codons are rests, and the start codon AUG plays accented.
 
@@ -316,7 +316,8 @@ Besides everything above:
 - **synth.** PolyPerc: cutoff, release, pulse width, gain, pan. **GC brightness** opens the filter on G/C-rich stretches.
 - **midi out.** Output: audio, midi or both. Device, channel and gate %.
 - **grid orientation.** *portrait* or *portrait flipped*.
-- **visual.** Spin speed.
+- **arc orientation.** *portrait* (the default, in portrait mode like the grid), *landscape* or *portrait flipped*. Sets where the top of each ring is.
+- **visual.** Spin speed, and **screen sleep**: *grid/arc wake* (the default: playing the grid or arc keeps the norns screen awake, like the keys and encoders do), *never sleep*, or *norns default* (only the norns keys and encoders count).
 
 ## MIDI
 

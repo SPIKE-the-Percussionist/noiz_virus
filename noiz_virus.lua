@@ -1,5 +1,5 @@
 -- noiz virus
--- v1.0
+-- v1.0.2
 -- SPIKE the Percussionist
 -- manipulate.net
 --
@@ -1171,6 +1171,8 @@ local function add_params()
   params:add_separator("grid_sep", "grid")
   params:add_option("grid_orient", "grid orientation", { "portrait", "portrait flipped" }, 1)
   params:set_action("grid_orient", function() if GR.all then GR.all(0) end end)
+  -- v1.0.2: the arc's top as you hold it (portrait = turned like the grid)
+  params:add_option("arc_orient", "arc orientation", { "portrait", "landscape", "portrait flipped" }, 1)
   params:set_action("delay_pingpong", function(x) if x == 2 then SAMP.delay_pan(0) end end)
   params:add_option("panning", "panning", PAN_CHARS, 1)
   params:add_control("pan_width", "pan width", controlspec.new(0, 100, "lin", 1, 70, "%"))
@@ -1184,6 +1186,13 @@ local function add_params()
 
   params:add_separator("visual_sep", "visual")
   params:add_control("spin", "spin speed", controlspec.new(0, 3, "lin", 0.05, 1, ""))
+  -- v1.0.2 (from noiz manifold): grid and arc playing keep the screen awake
+  params:add_option("screen_wake", "screen sleep", { "grid/arc wake", "never sleep", "norns default" }, 1)
+end
+
+-- screen sleep: norns only counts its own keys and encoders as activity
+local function wake()
+  if params.lookup["screen_wake"] and params:get("screen_wake") ~= 3 then screen.ping() end
 end
 
 -- screen -------------------------------------------------------------
@@ -1485,7 +1494,14 @@ function init()
   -- screen queue ("screen event Q full") and choke the CPU.
   local scr = metro.init()
   scr.time = 1 / 10
+  local wake_t = 0
   scr.event = function()
+    -- never sleep: keep resetting the norns screen timer (every ~10 s)
+    wake_t = wake_t + 1
+    if wake_t >= 100 then
+      wake_t = 0
+      if params:get("screen_wake") == 2 then screen.ping() end
+    end
     if SPL.active then return end
     if screen.update_default and screen.update ~= screen.update_default then return end
     redraw()
@@ -1497,6 +1513,7 @@ function init()
 end
 
 function cleanup()
+  SPL.stop()
   SAMP.cleanup()
   -- hand the system mix (monitor / engine / softcut) back the way it was
   pcall(function() mix:bang() end)
@@ -1596,7 +1613,7 @@ local function strand_key(i)
 end
 
 function GR.key(x, y, z)
-  if z == 1 then SPL.skip() end
+  if z == 1 then SPL.skip(); wake() end
   local c, r = to_cr(x, y)
   -- SHIFT: hold it, or tap it to arm the next press
   if c == 8 and r == 1 then
@@ -1774,6 +1791,7 @@ local ARC_PARAMS = {
 }
 function ARC.delta(n, d)
   SPL.skip()
+  wake()
   if GR.shift_held then GR.shift_used = true end -- holding SHIFT to turn the arc doesn't arm it
   if not page2() and n == 1 then                 -- scrub through the genome
     ARC.acc[1] = ARC.acc[1] + d * #cur.seq / 1024
@@ -1802,7 +1820,13 @@ function ARC.init()
   arc.add = function() a = arc.connect(); a.delta = function(n, d) ARC.delta(n, d) end end
 end
 
-local function aled(r, i, l) a:led(r, (i - 1) % 64 + 1, math.floor(util.clamp(l, 0, 15))) end
+-- v1.0.2: led 1 = the top as you hold the arc. the arc's own led 1 sits at
+-- its landscape top, so portrait turns everything a quarter (48 leds on)
+local ARC_TURN = { 48, 0, 16 }   -- portrait, landscape, portrait flipped
+local function aled(r, i, l)
+  local o = params.lookup["arc_orient"] and ARC_TURN[params:get("arc_orient")] or 48
+  a:led(r, (i - 1 + o) % 64 + 1, math.floor(util.clamp(l, 0, 15)))
+end
 -- fill clockwise from the top for 0..1
 local function fill(r, f, lo, hi)
   local n = math.floor(f * 64 + 0.5)
